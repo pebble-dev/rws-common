@@ -117,7 +117,8 @@ def _init_provider(service, sampler):
 
 def _init_propagation():
     """Set up the trace headers read and written on requests."""
-    propagate.set_global_textmap(CompositePropagator([propagate.get_global_textmap(), _BeelinePropagator()]))
+    if os.environ.get('OTEL_WORKAROUND_OLD_BEELINE'):
+        propagate.set_global_textmap(CompositePropagator([propagate.get_global_textmap(), _BeelinePropagator()]))
 
 
 def _instrument(app):
