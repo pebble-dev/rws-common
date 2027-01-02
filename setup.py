@@ -13,6 +13,8 @@ setup(
         'otel': [
             'opentelemetry-sdk>=1.45',
             'opentelemetry-exporter-otlp-proto-http>=1.45',
+            'opentelemetry-exporter-otlp-proto-grpc>=1.42.1',
+            'grpcio>=1.80.0',
             'opentelemetry-instrumentation-flask>=0.66b1',
             'opentelemetry-instrumentation-jinja2>=0.66b1',
             'opentelemetry-instrumentation-requests>=0.66b1',
