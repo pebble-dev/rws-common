@@ -18,6 +18,7 @@ setup(
             'opentelemetry-instrumentation-requests>=0.66b1',
             'opentelemetry-instrumentation-sqlalchemy>=0.66b1',
             'opentelemetry-instrumentation-urllib>=0.66b1',
+            'google-auth==2.53.0',
         ],
     },
 )

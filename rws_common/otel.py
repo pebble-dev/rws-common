@@ -33,11 +33,20 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
 from opentelemetry.instrumentation.flask import FlaskInstrumentor
 from opentelemetry.propagators.composite import CompositePropagator
 from opentelemetry.propagators.textmap import TextMapPropagator, default_getter, default_setter
-from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 from opentelemetry.sdk.trace import Event, ReadableSpan, SpanProcessor, TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 from opentelemetry.sdk.trace.sampling import Decision, ParentBased, Sampler, SamplingResult, TraceIdRatioBased
 from opentelemetry.trace import NonRecordingSpan, SpanContext, Status, StatusCode, TraceFlags
+
+USE_GOOGLE_AUTH = os.environ.get('OTEL_USE_GOOGLE_AUTH', False) != False
+
+if USE_GOOGLE_AUTH:
+    import google.auth
+    import google.auth.transport.grpc
+    import google.auth.transport.requests
+    import grpc
+    from google.auth.transport.grpc import AuthMetadataPlugin
 
 __all__ = ['init_app', 'add_field', 'traced']
 
@@ -106,11 +115,24 @@ def _sampler(sample_routes, default_sample_rate, keep_writes):
 
 def _init_provider(service, sampler):
     """Install the global tracer provider, exporting if an endpoint is set."""
+    
+    # from: https://docs.cloud.google.com/trace/docs/migrate-to-otlp-endpoints#python_2
+    auth_kwargs = {}
+    if USE_GOOGLE_AUTH:
+        credentials, _ = google.auth.default()
+        request = google.auth.transport.requests.Request()
+        auth_metadata_plugin = AuthMetadataPlugin(credentials=credentials, request=request)
+        channel_creds = grpc.composite_channel_credentials(
+            grpc.ssl_channel_credentials(),
+            grpc.metadata_call_credentials(auth_metadata_plugin),
+        )
+        auth_kwargs = { "credentials": channel_creds }
+    
     attributes = {} if 'OTEL_SERVICE_NAME' in os.environ else {'service.name': service}
     provider = TracerProvider(resource=Resource.create(attributes), sampler=sampler)
     provider.add_span_processor(_InheritSampleRate())
     if os.environ.get('OTEL_EXPORTER_OTLP_ENDPOINT') or os.environ.get('OTEL_EXPORTER_OTLP_TRACES_ENDPOINT'):
-        batch = BatchSpanProcessor(_ScrubbingExporter(OTLPSpanExporter()))
+        batch = BatchSpanProcessor(_ScrubbingExporter(OTLPSpanExporter(**auth_kwargs)))
         provider.add_span_processor(_TailSampler(batch))
     trace.set_tracer_provider(provider)
 
